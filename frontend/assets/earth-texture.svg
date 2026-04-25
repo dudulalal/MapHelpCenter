@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 720" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d4d68"/>
+      <stop offset="0.48" stop-color="#082f48"/>
+      <stop offset="1" stop-color="#041a2d"/>
+    </linearGradient>
+    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9b9462"/>
+      <stop offset="0.44" stop-color="#526f43"/>
+      <stop offset="1" stop-color="#2e4b31"/>
+    </linearGradient>
+    <filter id="surfaceNoise" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.024" numOctaves="4" seed="7"/>
+      <feColorMatrix type="saturate" values="0.42"/>
+      <feBlend mode="soft-light" in2="SourceGraphic"/>
+    </filter>
+    <filter id="clouds" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018 0.042" numOctaves="3" seed="22"/>
+      <feColorMatrix type="matrix" values="1 0 0 0 0.72  0 1 0 0 0.78  0 0 1 0 0.82  0 0 0 .34 0"/>
+    </filter>
+  </defs>
+  <rect width="1440" height="720" fill="url(#ocean)"/>
+  <g filter="url(#surfaceNoise)">
+    <path fill="url(#land)" d="M72 118 143 86l93 20 71 46 66 16 41 51-25 78-80 33-58 64-86-28-61-73-67-42z"/>
+    <path fill="url(#land)" d="M298 362l74 18 50 58 43 72-30 121-72 37-65-70-36-106-38-76z"/>
+    <path fill="url(#land)" d="M574 114l90-42 96 21 77 58 107-34 134 27 82 76-48 65-111 6-63 49-82-23-59 52-92-22-75-77-78-48z"/>
+    <path fill="url(#land)" d="M735 347l83-27 102 15 78 67 28 96-40 102-99 34-78-66-45-97z"/>
+    <path fill="url(#land)" d="M1011 296l70-37 91 32 79 75 35 98-52 41-72-41-84 12-55-63z"/>
+    <path fill="url(#land)" d="M1122 504l92-24 98 34 54 70-37 58-99 18-86-55z"/>
+    <path fill="url(#land)" d="M1193 155l84-38 89 20 38 59-34 61-92-4-78-39z"/>
+    <path fill="url(#land)" opacity=".74" d="M440 168l49-38 39 21 25 55-42 42-54-24z"/>
+    <path fill="#c8b983" opacity=".44" d="M760 212l100 5 86 37-44 38-106-19z"/>
+    <path fill="#c8b983" opacity=".4" d="M834 418l91 18 33 57-49 35-82-41z"/>
+  </g>
+  <g filter="url(#clouds)" opacity=".58">
+    <path fill="#fff" d="M35 206c107-38 183-26 284 13 94 36 171 39 277 7 91-28 183-31 284 8l-14 42c-103-31-184-28-270 1-113 39-214 30-313-9-87-34-151-39-233-8z"/>
+    <path fill="#fff" d="M512 99c82-18 148-11 222 12 80 25 146 22 230-3 86-25 170-16 270 21l-20 37c-86-30-154-35-232-12-92 28-172 30-263 3-68-21-126-26-194-10z"/>
+    <path fill="#fff" d="M170 468c91-24 157-15 234 18 81 35 153 42 240 16 72-22 149-18 230 16l-19 37c-72-27-132-29-197-8-98 31-181 17-264-17-66-27-121-35-195-18z"/>
+  </g>
+</svg>

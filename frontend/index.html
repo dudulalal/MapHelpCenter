@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atlas Lens 地球仪 Demo</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app" v-cloak>
+    <main class="app-shell">
+        <section
+                class="globe-panel"
+                ref="stage"
+                @pointerdown="beginDrag"
+                @pointermove="dragGlobe"
+                @pointerup="endDrag"
+                @pointercancel="endDrag"
+                @wheel="wheelZoom"
+        >
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">Atlas Lens</p>
+                    <h1>{{ mapActive ? currentAreaTitle : '地球' }}</h1>
+                </div>
+            </header>
+
+            <canvas ref="globeCanvas" class="globe-canvas" :class="{ faded: mapActive }" aria-label="真实世界大陆轮廓地球仪"></canvas>
+            <div class="photo-globe" :class="{ faded: mapActive }" :style="photoGlobeStyle" aria-hidden="true"></div>
+
+            <div
+                    class="local-map"
+                    :class="{ active: mapActive, primary: tileBlocked || !leafletReady || !tilesVisible }"
+                    :style="localMapStyle"
+                    @wheel.stop="wheelZoom"
+                    aria-label="本地矢量地点地图"
+            >
+                <div class="local-map-grid"></div>
+                <div
+                        v-for="road in localRoads"
+                        :key="road.name"
+                        class="local-road"
+                        :class="road.type"
+                        :style="road.style"
+                >
+                    <span>{{ road.name }}</span>
+                </div>
+                <div
+                        v-for="place in localPlaces"
+                        :key="place.name"
+                        class="local-place"
+                        :class="place.kind"
+                        :style="place.style"
+                >
+                    {{ place.name }}
+                </div>
+                <div class="local-pin">
+                    <span></span>
+                    <strong>{{ currentAreaTitle }}</strong>
+                </div>
+            </div>
+
+            <div
+                    ref="leafletMap"
+                    class="leaflet-map"
+                    :class="{ active: mapActive && !tileBlocked && tilesVisible }"
+                    @pointerdown.stop
+                    @wheel.stop
+                    aria-label="真实地图瓦片视图"
+            ></div>
+
+            <div v-if="mapActive" class="map-crosshair" aria-hidden="true"></div>
+
+            <div class="marker-layer" :class="{ hidden: mapActive }" aria-live="polite">
+                <button
+                        v-for="region in visibleRegions"
+                        :key="region.id"
+                        class="map-marker"
+                        :class="{ active: selectedRegion && selectedRegion.id === region.id, dimmed: !shouldRevealLabels }"
+                        :style="markerStyle(region)"
+                        type="button"
+                        @pointerdown.stop
+                        @mouseenter="hoverId = region.id"
+                        @mouseleave="hoverId = null"
+                        @click.stop="selectRegion(region.id)"
+                        :aria-label="'查看' + region.name + '的风土人情和美食'"
+                >
+                    <span class="marker-dot"></span>
+                    <span v-if="shouldRevealLabels" class="marker-label">
+                        <strong>{{ region.name }}</strong>
+                        <small>{{ region.type }}</small>
+                    </span>
+                </button>
+            </div>
+
+            <div v-if="mapActive" class="map-place-card" @pointerdown.stop>
+                <p class="eyebrow">{{ currentAreaSubtitle }}</p>
+                <h2>{{ currentAreaTitle }}</h2>
+                <p>{{ currentAreaSummary }}</p>
+                <div class="food-list compact">
+                    <span v-for="item in currentAreaTags" :key="item">{{ item }}</span>
+                </div>
+            </div>
+
+            <div class="control-bar" @pointerdown.stop>
+                <button type="button" class="icon-button" @click="zoomOut" aria-label="缩小">−</button>
+                <label class="zoom-control">
+                    <span>{{ mapActive ? `地图 ${mapZoom}` : `缩放 ${zoom.toFixed(1)}x` }}</span>
+                    <input type="range" min="1" max="19" step="0.05" v-model.number="zoom" @input="afterZoomChange">
+                </label>
+                <button type="button" class="icon-button" @click="zoomIn" aria-label="放大">+</button>
+                <button type="button" class="text-button" @click="resetView">复位</button>
+                <button type="button" class="text-button" @click="autoSpin = !autoSpin" :disabled="mapActive">
+                    {{ autoSpin ? '暂停旋转' : '自动旋转' }}
+                </button>
+            </div>
+        </section>
+
+        <aside class="info-panel">
+            <section class="search-card">
+                <label for="regionSearch">搜索地点</label>
+                <form class="search-row" @submit.prevent="applySearch">
+                    <input id="regionSearch" type="search" v-model.trim="keyword" placeholder="城市、标签或英文名">
+                    <button type="submit">查询</button>
+                </form>
+            </section>
+
+            <section class="detail-card" v-if="activeRegion && !mapActive">
+                <div class="detail-heading">
+                    <div>
+                        <p class="eyebrow">{{ activeRegion.englishName }} · {{ activeRegion.type }}</p>
+                        <h2>{{ activeRegion.name }}</h2>
+                    </div>
+                    <button type="button" class="ghost-button" @click="flyTo(activeRegion, true)">进入地图</button>
+                </div>
+
+                <p class="summary">{{ activeRegion.summary }}</p>
+
+                <div class="fact-grid">
+                    <div>
+                        <span>推荐季节</span>
+                        <strong>{{ activeRegion.bestSeason }}</strong>
+                    </div>
+                    <div>
+                        <span>经纬度</span>
+                        <strong>{{ formatCoordinate(activeRegion.latitude, activeRegion.longitude) }}</strong>
+                    </div>
+                </div>
+
+                <div class="info-block">
+                    <h3>风土人情</h3>
+                    <ul>
+                        <li v-for="custom in activeRegion.customs" :key="custom">{{ custom }}</li>
+                    </ul>
+                </div>
+
+                <div class="info-block">
+                    <h3>代表美食</h3>
+                    <div class="food-list">
+                        <span v-for="food in activeRegion.foods" :key="food">{{ food }}</span>
+                    </div>
+                </div>
+
+                <div class="tag-row">
+                    <span v-for="tag in activeRegion.tags" :key="tag">{{ tag }}</span>
+                </div>
+            </section>
+
+            <section class="detail-card" v-if="mapActive">
+                <div class="detail-heading">
+                    <div>
+                        <p class="eyebrow">{{ currentAreaSubtitle }}</p>
+                        <h2>{{ currentAreaTitle }}</h2>
+                    </div>
+                </div>
+
+                <p class="summary">{{ currentAreaSummary }}</p>
+
+                <div class="fact-grid">
+                    <div>
+                        <span>地图层级</span>
+                        <strong>{{ mapZoom }}</strong>
+                    </div>
+                    <div>
+                        <span>中心坐标</span>
+                        <strong>{{ formatCoordinate(mapCenter && mapCenter.latitude, mapCenter && mapCenter.longitude) }}</strong>
+                    </div>
+                </div>
+
+                <div class="tag-row">
+                    <span v-for="item in currentAreaTags" :key="item">{{ item }}</span>
+                </div>
+            </section>
+
+            <section class="region-list">
+                <div class="list-heading">
+                    <h3>地点索引</h3>
+                    <span>{{ visibleRegions.length }} 个在地球正面</span>
+                </div>
+                <button
+                        v-for="region in filteredRegions"
+                        :key="region.id"
+                        type="button"
+                        class="region-row"
+                        :class="{ active: selectedRegion && selectedRegion.id === region.id }"
+                        @click="selectAndFly(region)"
+                >
+                    <span>{{ region.name }}</span>
+                    <small>{{ region.tags.join(' / ') }}</small>
+                </button>
+            </section>
+        </aside>
+    </main>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/d3@7/dist/d3.min.js"></script>
+<script src="https://unpkg.com/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+target/
+uploads/
+.idea/
+.vscode/
+.env
+*.log
+
+ai-job-assistant-frontend/node_modules/
+ai-job-assistant-frontend/dist/
+ai-job-assistant-frontend/.vite/
+ai-job-assistant-frontend/.codex-logs/
+ai-job-assistant-frontend/.idea/
+ai-job-assistant-frontend/.vscode/
